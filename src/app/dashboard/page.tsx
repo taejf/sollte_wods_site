@@ -468,6 +468,7 @@ function splitWarmupIntoTwoColumns(items: string[]): string[][] {
  * - `SectionSlide`: primera línea cuando no es METCON; METCON endurance (`firstLine`, `restLines[0]`);
  *   títulos de bloque (`Crossfit`, `Sollte funcional`, `Endurance`, `block.title`); párrafo solo con `firstLine` si no hay más líneas.
  * - `DualSectionSlide`: textos estáticos "Crossfit" / "Funcional" sobre las listas.
+ *   En METCON el título Crossfit queda oculto hasta que se muestra también el entreno funcional.
  */
 type LineTextContext = {
   isFirstItem?: boolean
@@ -1239,6 +1240,8 @@ function DualSectionSlide({
   fontSize = FONT_SIZE_DEFAULT,
   className = '',
   hideSectionHeader = false,
+  collapsibleFunctional = false,
+  showFunctional = false,
 }: {
   label: string
   crossfitLines: string[]
@@ -1248,6 +1251,10 @@ function DualSectionSlide({
   className?: string
   /** Cuando el título de fase vive en el header fijo de TV. */
   hideSectionHeader?: boolean
+  /** METCON: solo Crossfit hasta que se pide ver el entreno funcional. */
+  collapsibleFunctional?: boolean
+  /** Controlado desde el botón flotante del dashboard. */
+  showFunctional?: boolean
 }) {
   const theme = useDashboardTheme()
   const dualColumnFontSize = clamp(fontSize * 1.14, 0.9, 1.45)
@@ -1282,9 +1289,19 @@ function DualSectionSlide({
     return null
   }
 
+  const functionalHasContent =
+    functionalSplit.exercises.length > 0 ||
+    functionalSplit.headerIndications.length > 0 ||
+    functionalSplit.footerIndications.length > 0
+  const canToggleFunctional = collapsibleFunctional && functionalHasContent
+  const showFunctionalTrack = canToggleFunctional ? showFunctional : true
+  const showTrackTitles = canToggleFunctional ? showFunctional : true
+  const soloCrossfitTrack = canToggleFunctional && !showFunctional
+
   const renderDualTrack = (
     trackTitle: string,
-    split: ReturnType<typeof splitMetconIndicationsAndExercises>
+    split: ReturnType<typeof splitMetconIndicationsAndExercises>,
+    showTitle: boolean
   ) => {
     const keyCount = new Map<string, number>()
     const hasContent =
@@ -1298,36 +1315,47 @@ function DualSectionSlide({
           className="flex min-h-0 flex-1 flex-col justify-start p-3 sm:p-4 md:p-5 lg:p-6"
           style={{ fontSize: `${dualColumnFontSize}rem` }}
         >
-          <p
-            className={`text-center font-semibold ${theme.blockTitleText} text-[1.125em] sm:text-[1.25em] md:text-[1.875em] lg:text-[3em] ${
-              split.headerIndications.length > 0 ? 'mb-0 leading-tight' : 'mb-1 sm:mb-1.5 md:mb-2'
-            }`}
-          >
-            {trackTitle}
-          </p>
+          {showTitle && (
+            <p
+              className={`text-center font-semibold ${theme.blockTitleText} text-[1.125em] sm:text-[1.25em] md:text-[1.875em] lg:text-[3em] ${
+                split.headerIndications.length > 0 ? 'mb-0 leading-tight' : 'mb-1 sm:mb-1.5 md:mb-2'
+              }`}
+            >
+              {trackTitle}
+            </p>
+          )}
           <MetconIndicationLines
             lines={split.headerIndications}
             className="mb-1 sm:mb-1.5 md:mb-2"
           />
-          {split.exercises.length > 0 && (
-            <ul className="list-none p-0 m-0 flex flex-col">
-              {split.exercises.map((item, i) => {
-                const occ = (keyCount.get(item) ?? 0) + 1
-                keyCount.set(item, occ)
-                return (
-                  <li
-                    key={`${item}-${occ}`}
-                    className={`${getLineTextClasses(item, { isFirstItem: i === 0 }, theme)} text-center ${exerciseGridItemBottomBorderClasses(i, split.exercises.length, item, split.exercises[i + 1], { isFirstItem: i === 0 })}`}
-                    style={{ lineHeight: lineHeight }}
-                  >
-                    {renderStyledLineText(item, theme, {
-                      highlightTokens: !isSubtitleLine(item, { isFirstItem: i === 0 }),
-                    })}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+          {split.exercises.length > 0 &&
+            (soloCrossfitTrack &&
+            getExerciseGridLayout(split.exercises.length, { isMetcon: true }) === 'twoCol' ? (
+              <ExerciseMultiColumnGrid
+                items={split.exercises}
+                layout="twoCol"
+                lineHeight={lineHeight}
+                extraLiClass={() => 'text-center'}
+              />
+            ) : (
+              <ul className="list-none p-0 m-0 flex flex-col">
+                {split.exercises.map((item, i) => {
+                  const occ = (keyCount.get(item) ?? 0) + 1
+                  keyCount.set(item, occ)
+                  return (
+                    <li
+                      key={`${item}-${occ}`}
+                      className={`${getLineTextClasses(item, { isFirstItem: i === 0 }, theme)} text-center ${exerciseGridItemBottomBorderClasses(i, split.exercises.length, item, split.exercises[i + 1], { isFirstItem: i === 0 })}`}
+                      style={{ lineHeight: lineHeight }}
+                    >
+                      {renderStyledLineText(item, theme, {
+                        highlightTokens: !isSubtitleLine(item, { isFirstItem: i === 0 }),
+                      })}
+                    </li>
+                  )
+                })}
+              </ul>
+            ))}
           <MetconIndicationLines
             lines={split.footerIndications}
             className="mt-2 sm:mt-3 md:mt-4"
@@ -1346,8 +1374,8 @@ function DualSectionSlide({
         <MetconIndicationLines lines={[partnerWodLine]} className="mb-0.5 sm:mb-1" />
       )}
       <div className="flex min-h-0 flex-1 items-stretch gap-1.5 sm:gap-2 md:gap-3">
-        {renderDualTrack('Crossfit', crossfitSplit)}
-        {renderDualTrack('Funcional', functionalSplit)}
+        {renderDualTrack('Crossfit', crossfitSplit, showTrackTitles)}
+        {showFunctionalTrack && renderDualTrack('Funcional', functionalSplit, showTrackTitles)}
       </div>
     </div>
   )
@@ -1612,8 +1640,22 @@ function isTvDenseLayoutSection(slide: CarouselSlideSection): boolean {
   return slide.label === 'STRENGTH' || isMetconPhaseLabel(slide.label)
 }
 
-function countSectionLinesForDensity(slide: CarouselSlideSection): number {
+function countSectionLinesForDensity(
+  slide: CarouselSlideSection,
+  collapseFunctional = false
+): number {
   if (slide.type === 'dual-section') {
+    if (collapseFunctional && isMetconPhaseLabel(slide.label)) {
+      const cleanLines = slide.crossfitLines
+        .map((l) => l.trim().replace(/^[•-]\s*/, ''))
+        .filter(Boolean)
+      const { headerIndications, exercises, footerIndications } =
+        splitMetconIndicationsAndExercises(cleanLines)
+      if (exercises.length >= METCON_TWO_COL_MIN_EXERCISES) {
+        return headerIndications.length + Math.ceil(exercises.length / 2) + footerIndications.length
+      }
+      return cleanLines.length
+    }
     const cf = slide.crossfitLines.filter((l) => l.trim()).length
     const fn = slide.functionalLines.filter((l) => l.trim()).length
     return Math.max(cf, fn)
@@ -1641,11 +1683,12 @@ function resolveTvSlideDensityLayout(
   userCardScale: number,
   denseLineHeight: number,
   denseFontSize: number,
-  denseCardScale: number
+  denseCardScale: number,
+  collapseFunctional = false
 ): { lineHeight: number; fontSize: number; cardScale: number } {
   if (
     !isTvDenseLayoutSection(slide) ||
-    countSectionLinesForDensity(slide) < DENSE_SECTION_LINE_THRESHOLD
+    countSectionLinesForDensity(slide, collapseFunctional) < DENSE_SECTION_LINE_THRESHOLD
   ) {
     return {
       lineHeight: userLineHeight,
@@ -1779,6 +1822,64 @@ function getSections(wod: WodDoc | undefined): WodSection[] {
   return sections
 }
 
+function FunctionalMetconToggleButton({
+  expanded,
+  onToggle,
+  className = '',
+}: {
+  expanded: boolean
+  onToggle: () => void
+  className?: string
+}) {
+  const theme = useDashboardTheme()
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={expanded}
+      aria-label="Mostrar entreno funcional"
+      onClick={onToggle}
+      className={`inline-flex shrink-0 items-center gap-3 rounded-xl border bg-black/55 px-3.5 py-2.5 text-sm font-semibold text-gray-100 shadow-lg backdrop-blur-sm transition hover:bg-black/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#42FFFF] sm:px-4 sm:py-3 sm:text-base ${className}`}
+      style={{
+        borderColor: expanded ? theme.sectionHeaderColor : 'rgba(255, 255, 255, 0.2)',
+        boxShadow: expanded ? `0 0 14px ${theme.sectionHeaderColor}45` : undefined,
+      }}
+    >
+      <span className="uppercase tracking-wider">Funcional</span>
+      <span
+        className="relative inline-flex h-7 w-14 items-center rounded-full border transition-colors duration-200"
+        style={{
+          backgroundColor: expanded ? `${theme.sectionHeaderColor}33` : 'rgba(255, 255, 255, 0.12)',
+          borderColor: expanded ? theme.sectionHeaderColor : 'rgba(255, 255, 255, 0.25)',
+        }}
+      >
+        <span
+          className={`w-full text-[11px] font-bold uppercase tracking-wider transition-all duration-200 ${
+            expanded ? 'pl-2 text-left' : 'pr-2 text-right text-gray-300'
+          }`}
+          style={expanded ? { color: theme.sectionHeaderColor } : undefined}
+        >
+          {expanded ? 'ON' : 'OFF'}
+        </span>
+        <span
+          className={`pointer-events-none absolute top-0.5 h-5 w-5 rounded-full shadow transition-transform duration-200 ${
+            expanded ? 'translate-x-8' : 'translate-x-0.5 bg-gray-300'
+          }`}
+          style={expanded ? { backgroundColor: theme.sectionHeaderColor } : undefined}
+        />
+      </span>
+    </button>
+  )
+}
+
+function slideCanToggleFunctional(
+  slide: CarouselSlideSection | undefined
+): slide is Extract<CarouselSlideSection, { type: 'dual-section' }> {
+  if (!slide || slide.type !== 'dual-section') return false
+  if (!isMetconPhaseLabel(slide.label)) return false
+  return slide.functionalLines.some((line) => line.trim())
+}
+
 const SEDE_MAESTRA = 'SedeMaestra'
 
 function filterWodsByDate(wods: WodDoc[], date: Date): WodDoc[] {
@@ -1818,6 +1919,7 @@ export default function DashboardPage() {
   const [denseLineHeight, setDenseLineHeight] = useState(DENSE_LINE_HEIGHT_DEFAULT)
   const [denseCardScale, setDenseCardScale] = useState(DENSE_CARD_SCALE_DEFAULT)
   const [denseFontSize, setDenseFontSize] = useState(DENSE_FONT_SIZE_DEFAULT)
+  const [showFunctionalMetcon, setShowFunctionalMetcon] = useState(false)
   const hideControlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [displayMode, setDisplayMode] = useState<DashboardDisplayMode>('tv')
   const [showLongContentHintModal, setShowLongContentHintModal] = useState(false)
@@ -1838,6 +1940,7 @@ export default function DashboardPage() {
     denseLineHeight: DENSE_LINE_HEIGHT_DEFAULT,
     denseCardScale: DENSE_CARD_SCALE_DEFAULT,
     denseFontSize: DENSE_FONT_SIZE_DEFAULT,
+    showFunctionalMetcon: false,
   })
   const lenRef = useRef(0)
   const useInfiniteRef = useRef(false)
@@ -2017,6 +2120,7 @@ export default function DashboardPage() {
     denseLineHeight,
     denseCardScale,
     denseFontSize,
+    showFunctionalMetcon,
   }
 
   const slidesToRender = useMemo(() => {
@@ -2226,6 +2330,13 @@ export default function DashboardPage() {
         delta = true
         setDenseFontSize(data.denseFontSize)
       }
+      if (
+        data.showFunctionalMetcon !== undefined &&
+        data.showFunctionalMetcon !== prev.showFunctionalMetcon
+      ) {
+        delta = true
+        setShowFunctionalMetcon(data.showFunctionalMetcon)
+      }
       if (delta) applyingRemoteRef.current = true
     })
   }, [sessionUid])
@@ -2245,6 +2356,7 @@ export default function DashboardPage() {
       denseLineHeight,
       denseCardScale,
       denseFontSize,
+      showFunctionalMetcon,
     }).catch(() => {
       // permisos Firestore o red; no bloquear UI
     })
@@ -2258,6 +2370,7 @@ export default function DashboardPage() {
     denseLineHeight,
     denseCardScale,
     denseFontSize,
+    showFunctionalMetcon,
   ])
 
   useEffect(() => {
@@ -2360,8 +2473,9 @@ export default function DashboardPage() {
     return Math.min(currentIndex, len - 1)
   }, [currentIndex, len, useInfinite])
 
-  const activePhaseLabel =
-    len > 0 ? (slidesToRender[controlStripLogicalIndex]?.label ?? null) : null
+  const activeSlide = len > 0 ? slidesToRender[controlStripLogicalIndex] : undefined
+  const activePhaseLabel = activeSlide?.label ?? null
+  const canToggleFunctionalMetcon = slideCanToggleFunctional(activeSlide)
 
   const settleControlStripIndex = useCallback(() => {
     const el = controlNamesStripRef.current
@@ -2439,7 +2553,7 @@ export default function DashboardPage() {
           alt=""
           width={900}
           height={900}
-          className="h-[min(72vmin,42rem)] w-[min(72vmin,42rem)] object-contain opacity-[0.14] blur-[2px] mix-blend-screen select-none"
+          className="h-[min(72vmin,42rem)] w-[min(72vmin,42rem)] object-contain opacity-[0.06] blur-[2px] mix-blend-screen select-none"
           unoptimized
           priority
         />
@@ -2494,11 +2608,19 @@ export default function DashboardPage() {
       */}
 
       {displayMode === 'tv' && (
-        <div
-          className={`fixed bottom-2 sm:bottom-3 left-2 sm:left-2 z-50 flex flex-row flex-wrap gap-2 transition-opacity duration-300 pointer-events-none ${
-            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0'
-          }`}
-        >
+        <div className="pointer-events-none fixed bottom-2 left-2 z-50 flex flex-row flex-wrap items-end gap-2 sm:bottom-3 sm:left-2">
+          {canToggleFunctionalMetcon && (
+            <FunctionalMetconToggleButton
+              expanded={showFunctionalMetcon}
+              onToggle={() => setShowFunctionalMetcon((open) => !open)}
+              className="pointer-events-auto ml-8"
+            />
+          )}
+          <div
+            className={`flex flex-row flex-wrap gap-2 transition-opacity duration-300 ${
+              showControls ? 'pointer-events-auto opacity-100' : 'hidden'
+            }`}
+          >
           <fieldset
             className={`flex flex-col gap-2 ${dashboardControlPanel3dClassName} px-3 py-3 sm:px-3.5 sm:py-3.5 min-w-[150px] sm:min-w-[175px]`}
             aria-label="Tamaño de tarjetas"
@@ -2721,6 +2843,7 @@ export default function DashboardPage() {
               </button>
             </div>
           </fieldset>
+          </div>
         </div>
       )}
 
@@ -3041,6 +3164,13 @@ export default function DashboardPage() {
                         )}
                       </div>
                     </div>
+                    {canToggleFunctionalMetcon && (
+                      <FunctionalMetconToggleButton
+                        expanded={showFunctionalMetcon}
+                        onToggle={() => setShowFunctionalMetcon((open) => !open)}
+                        className="self-center"
+                      />
+                    )}
                     <details className="group rounded-xl border border-gray-200 dark:border-gray-600 bg-white/50 dark:bg-[#353535]/80 open:border-[#4A90E2]/40 dark:open:border-[#60a5fa]/35">
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-4 text-base font-semibold text-[#333] dark:text-gray-200 [&::-webkit-details-marker]:hidden">
                         <span>Parámetros de pantalla</span>
@@ -3455,7 +3585,8 @@ export default function DashboardPage() {
                               cardScale,
                               denseLineHeight,
                               denseFontSize,
-                              denseCardScale
+                              denseCardScale,
+                              isMetconPhaseLabel(slideSection.label) && !showFunctionalMetcon
                             )
                             return (
                               <section
@@ -3487,6 +3618,8 @@ export default function DashboardPage() {
                                     lineHeight={tvLayout.lineHeight}
                                     fontSize={tvLayout.fontSize}
                                     hideSectionHeader
+                                    collapsibleFunctional={isMetconPhaseLabel(slideSection.label)}
+                                    showFunctional={showFunctionalMetcon}
                                     className="w-full shrink-0"
                                   />
                                 </div>
@@ -3756,7 +3889,13 @@ export default function DashboardPage() {
           className={`pointer-events-none fixed left-3 z-[55] max-w-[min(18rem,calc(100vw-1.5rem))] rounded-xl border border-gray-600/90 bg-[#2a2a2a]/95 px-3 py-2 text-left shadow-lg shadow-black/40 backdrop-blur-md transition-opacity duration-300 ${
             controlsVisible ? 'opacity-100' : 'opacity-0'
           } ${
-            displayMode === 'tv' && showControls ? 'bottom-28 sm:bottom-32' : 'bottom-3 sm:bottom-4'
+            displayMode === 'tv' && showControls
+              ? canToggleFunctionalMetcon
+                ? 'bottom-44 sm:bottom-48'
+                : 'bottom-28 sm:bottom-32'
+              : canToggleFunctionalMetcon
+                ? 'bottom-20 sm:bottom-24'
+                : 'bottom-3 sm:bottom-4'
           }`}
         >
           <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
