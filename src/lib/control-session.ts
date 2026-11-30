@@ -26,6 +26,7 @@ export type ControlSessionState = {
   denseLineHeight: number
   denseCardScale: number
   denseFontSize: number
+  showFunctionalMetcon: boolean
 }
 
 /** Documento raíz de la sesión de control (estado + subcolección `presence`). */
@@ -85,6 +86,9 @@ function parseSessionData(raw: Record<string, unknown>): Partial<ControlSessionS
   }
   if (typeof raw.denseFontSize === 'number' && Number.isFinite(raw.denseFontSize)) {
     out.denseFontSize = clampSessionFontSize(raw.denseFontSize)
+  }
+  if (typeof raw.showFunctionalMetcon === 'boolean') {
+    out.showFunctionalMetcon = raw.showFunctionalMetcon
   }
   return out
 }
@@ -146,6 +150,9 @@ export async function updateControlSession(
   }
   if (patch.denseFontSize !== undefined) {
     sanitized.denseFontSize = clampSessionFontSize(patch.denseFontSize)
+  }
+  if (patch.showFunctionalMetcon !== undefined) {
+    sanitized.showFunctionalMetcon = patch.showFunctionalMetcon
   }
   await setDoc(controlSessionDocRef(uid), sanitized, { merge: true })
 }
