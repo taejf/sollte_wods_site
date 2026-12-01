@@ -41,6 +41,7 @@ import christmasBg2 from '@/assets/christmas-background/2.jpg'
 import christmasBg3 from '@/assets/christmas-background/3.jpg'
 import christmasBg4 from '@/assets/christmas-background/4.jpg'
 import christmasBg5 from '@/assets/christmas-background/5.jpg'
+import christmasBg6 from '@/assets/christmas-background/6.jpg'
 
 const CHRISTMAS_BACKGROUNDS = [
   christmasBg1,
@@ -48,6 +49,7 @@ const CHRISTMAS_BACKGROUNDS = [
   christmasBg3,
   christmasBg4,
   christmasBg5,
+  christmasBg6,
 ] as const
 
 const OTHER_CHRISTMAS_TITLE_FONTS = [
@@ -1971,6 +1973,7 @@ export default function DashboardPage() {
     const randomBgIndex = Math.floor(Math.random() * CHRISTMAS_BACKGROUNDS.length)
     const selectedBg = CHRISTMAS_BACKGROUNDS[randomBgIndex]
     setChristmasBackground(selectedBg)
+    // El fondo 2 usa Jingle Wish. El 6, igual que el resto, nunca.
     if (selectedBg === christmasBg2) {
       setTitleFontClass('font-jingle-wish')
     } else {
