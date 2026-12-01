@@ -35,6 +35,10 @@ const dashboardSafelist = [
   "xl:pl-3",
   "font-bebas",
   "font-nunito",
+  "font-jingle-wish",
+  "font-stardust",
+  "font-snow",
+  "font-snowinter",
   "tracking-wide",
 ] as const
 
@@ -48,6 +52,10 @@ export default {
         sans: ["var(--font-nunito)", "system-ui", "sans-serif"],
         nunito: ["var(--font-nunito)", "system-ui", "sans-serif"],
         bebas: ["var(--font-bebas-neue)", "sans-serif"],
+        "jingle-wish": ["var(--font-jingle-wish)", "sans-serif"],
+        stardust: ["var(--font-stardust)", "sans-serif"],
+        snow: ["var(--font-snow)", "sans-serif"],
+        snowinter: ["var(--font-snowinter)", "sans-serif"],
       },
     },
   },

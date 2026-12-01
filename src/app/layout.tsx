@@ -32,6 +32,47 @@ const bebasNeue = localFont({
   display: 'swap',
 })
 
+const jingleWish = localFont({
+  src: [
+    {
+      path: '../assets/fonts/jingle_wish/Jingle Wish Demo.ttf',
+      weight: '400',
+      style: 'normal',
+    },
+    {
+      path: '../assets/fonts/jingle_wish/Jingle Wish Italic Demo.ttf',
+      weight: '400',
+      style: 'italic',
+    },
+  ],
+  variable: '--font-jingle-wish',
+  display: 'swap',
+})
+
+const stardust = localFont({
+  src: '../assets/fonts/stardust/Stardust Christmas.ttf',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-stardust',
+  display: 'swap',
+})
+
+const snow = localFont({
+  src: '../assets/fonts/snow/Christmas-Snow.ttf',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-snow',
+  display: 'swap',
+})
+
+const snowinter = localFont({
+  src: '../assets/fonts/snowinter/Snowinter-Free-For-Personal-Use.ttf',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-snowinter',
+  display: 'swap',
+})
+
 export const metadata: Metadata = {
   title: 'Sollte WODs',
   description: 'WOD del día - Sollte',
@@ -46,7 +87,7 @@ export default function RootLayout({
     <html
       lang="es"
       suppressHydrationWarning
-      className={`${nunito.variable} ${bebasNeue.variable}`}
+      className={`${nunito.variable} ${bebasNeue.variable} ${jingleWish.variable} ${stardust.variable} ${snow.variable} ${snowinter.variable}`}
     >
       <head>
         <Script id="theme-boot" strategy="beforeInteractive">

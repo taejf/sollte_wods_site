@@ -36,6 +36,27 @@ import {
   subscribeSessionPresence,
 } from '@/lib/control-session-presence'
 import type { WodDoc, WodsApiResponse } from '@/lib/wod'
+import christmasBg1 from '@/assets/christmas-background/1.jpg'
+import christmasBg2 from '@/assets/christmas-background/2.jpg'
+import christmasBg3 from '@/assets/christmas-background/3.jpg'
+import christmasBg4 from '@/assets/christmas-background/4.jpg'
+import christmasBg5 from '@/assets/christmas-background/5.jpg'
+
+const CHRISTMAS_BACKGROUNDS = [
+  christmasBg1,
+  christmasBg2,
+  christmasBg3,
+  christmasBg4,
+  christmasBg5,
+] as const
+
+const OTHER_CHRISTMAS_TITLE_FONTS = [
+  'font-stardust',
+  'font-snow',
+  'font-snowinter',
+] as const
+
+const TitleFontClassContext = createContext<string>('font-jingle-wish')
 
 /** Superficie e icono compartidos: flechas carrusel TV y modo control (mismo aspecto). */
 const carouselArrowButtonSurfaceClassName =
@@ -84,8 +105,8 @@ const DEFAULT_DASHBOARD_THEME: DashboardTheme = {
     'font-bebas font-normal tracking-wide text-gray-400 text-[1em] sm:text-[1.125em] md:text-[1.5em] lg:text-[2.5em]',
   noteText:
     'text-gray-200 text-[0.95em] sm:text-[1em] md:text-[1.2em] lg:text-[1.7em] font-medium',
-  highlightToken: '#00FFFF',
-  emphasisToken: '#F8F400',
+  highlightToken: '#FF3347',
+  emphasisToken: '#22E568',
   blockTitleText: 'text-[#333] dark:text-gray-200',
   blockSecondaryText: 'text-[#333] dark:text-gray-200',
   blockMutedText: 'text-[#666] dark:text-gray-400',
@@ -121,7 +142,9 @@ function useDashboardTheme(): DashboardTheme {
 
 type NeonOutlineHeaderSize = 'section' | 'column'
 
-/** Mismo estilo neón outline que WARM UP / METCON, con color configurable. */
+const CHRISTMAS_TITLE_COLORS = ['#FF3347', '#22E568', '#FFD700'] as const
+
+/** Mismo estilo neón outline que WARM UP / METCON, con colores navideños por defecto. */
 function NeonOutlineHeader({
   label,
   color,
@@ -135,23 +158,56 @@ function NeonOutlineHeader({
   uppercase?: boolean
   className?: string
 }) {
-  const theme = useDashboardTheme()
-  const resolvedColor = color ?? theme.sectionHeaderColor
-  const sizeClasses =
-    size === 'section'
-      ? 'text-3xl sm:text-5xl md:text-7xl lg:text-8xl'
+  const titleFontClass = useContext(TitleFontClassContext)
+  const isJingleWish = titleFontClass === 'font-jingle-wish'
+  const sizeClasses = isJingleWish
+    ? size === 'section'
+      ? 'text-2xl sm:text-4xl md:text-5xl lg:text-7xl'
+      : 'text-lg sm:text-2xl md:text-4xl lg:text-5xl'
+    : size === 'section'
+      ? 'text-3xl sm:text-5xl md:text-6xl lg:text-8xl'
       : 'text-xl sm:text-3xl md:text-5xl lg:text-6xl'
   const strokeWidth = size === 'section' ? '1.5px' : '1px'
 
+  const resolvedSolidColor = color ?? (!isJingleWish ? '#FFFFFF' : undefined)
+
+  if (resolvedSolidColor) {
+    return (
+      <h2
+        className={`m-0 w-full shrink-0 px-0 pt-2 pb-1 sm:pt-3 md:pt-4 leading-tight text-center ${titleFontClass} font-normal tracking-wider text-transparent ${uppercase ? 'uppercase' : ''} ${sizeClasses} ${className}`}
+        style={{
+          WebkitTextStroke: `${strokeWidth} ${resolvedSolidColor}`,
+          textShadow: buildNeonGlowShadow(resolvedSolidColor),
+        }}
+      >
+        {label}
+      </h2>
+    )
+  }
+
+  let colorIndex = 0
   return (
     <h2
-      className={`m-0 w-full shrink-0 p-0 text-center font-bold tracking-wider text-transparent ${uppercase ? 'uppercase' : ''} ${sizeClasses} ${className}`}
-      style={{
-        WebkitTextStroke: `${strokeWidth} ${resolvedColor}`,
-        textShadow: buildNeonGlowShadow(resolvedColor),
-      }}
+      className={`m-0 w-full shrink-0 px-0 pt-2 pb-1 sm:pt-3 md:pt-4 leading-tight text-center ${titleFontClass} font-normal tracking-wider text-transparent ${uppercase ? 'uppercase' : ''} ${sizeClasses} ${className}`}
     >
-      {label}
+      {Array.from(label).map((char, idx) => {
+        if (char === ' ') {
+          return <span key={`space-${idx}`}> </span>
+        }
+        const charColor = CHRISTMAS_TITLE_COLORS[colorIndex % CHRISTMAS_TITLE_COLORS.length]
+        colorIndex += 1
+        return (
+          <span
+            key={`${char}-${idx}`}
+            style={{
+              WebkitTextStroke: `${strokeWidth} ${charColor}`,
+              textShadow: buildNeonGlowShadow(charColor),
+            }}
+          >
+            {char}
+          </span>
+        )
+      })}
     </h2>
   )
 }
@@ -546,12 +602,23 @@ function renderLineHighlightTokens(line: string, theme: DashboardTheme): React.R
       parts.push(line.slice(cursor, start))
     }
 
+    const before = line.slice(0, start)
+    const after = line.slice(start + token.length)
+    const isRoundOrTimeCapToken =
+      /^\s*(?:rounds?|rondas?|rnds?)\b/i.test(after) ||
+      /(?:rounds?|rondas?)\s*:?\s*$/i.test(before) ||
+      /(?:time\s*cap|tc|cap)\s*:?\s*$/i.test(before)
     const isEmphasisToken = /^RPE\s*\d+(?:\s*-\s*\d+)?$/i.test(token) || /%$/.test(token)
+    const tokenColor = isRoundOrTimeCapToken
+      ? '#22E568'
+      : isEmphasisToken
+        ? theme.emphasisToken
+        : theme.highlightToken
     parts.push(
       <span
         key={`token-${start}`}
         className="font-bebas font-normal tracking-wide"
-        style={{ color: isEmphasisToken ? theme.emphasisToken : theme.highlightToken }}
+        style={{ color: tokenColor }}
       >
         {token}
       </span>
@@ -1896,6 +1963,21 @@ function filterWodsByDate(wods: WodDoc[], date: Date): WodDoc[] {
 
 export default function DashboardPage() {
   const router = useRouter()
+  const [christmasBackground, setChristmasBackground] = useState<
+    (typeof CHRISTMAS_BACKGROUNDS)[number] | null
+  >(null)
+  const [titleFontClass, setTitleFontClass] = useState<string>('font-jingle-wish')
+  useEffect(() => {
+    const randomBgIndex = Math.floor(Math.random() * CHRISTMAS_BACKGROUNDS.length)
+    const selectedBg = CHRISTMAS_BACKGROUNDS[randomBgIndex]
+    setChristmasBackground(selectedBg)
+    if (selectedBg === christmasBg2) {
+      setTitleFontClass('font-jingle-wish')
+    } else {
+      const randomFontIndex = Math.floor(Math.random() * OTHER_CHRISTMAS_TITLE_FONTS.length)
+      setTitleFontClass(OTHER_CHRISTMAS_TITLE_FONTS[randomFontIndex])
+    }
+  }, [])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [allWods, setAllWods] = useState<WodDoc[]>([])
@@ -2540,10 +2622,28 @@ export default function DashboardPage() {
 
   return (
     <DashboardThemeContext.Provider value={dashboardTheme}>
+      <TitleFontClassContext.Provider value={titleFontClass}>
       <div
         className="dark relative min-h-screen flex flex-col"
         style={{ background: dashboardTheme.pageBackground }}
       >
+      {christmasBackground && (
+        <div
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+          aria-hidden="true"
+        >
+          <Image
+            src={christmasBackground}
+            alt=""
+            fill
+            sizes="100vw"
+            className="object-cover object-center select-none"
+            unoptimized
+            priority
+          />
+          <div className="absolute inset-0 bg-black/55" />
+        </div>
+      )}
       <div
         className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
         aria-hidden="true"
@@ -3923,6 +4023,7 @@ export default function DashboardPage() {
         </aside>
       ) : null}
       </div>
+      </TitleFontClassContext.Provider>
     </DashboardThemeContext.Provider>
   )
 }

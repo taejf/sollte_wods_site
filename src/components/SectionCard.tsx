@@ -12,7 +12,7 @@ export default function SectionCard({ label, lines }: { label: string; lines: st
   const labelBg = 'bg-black'
 
   const labelStripClass =
-    'flex flex-shrink-0 w-14 min-w-14 items-center justify-center py-4 px-3 text-white text-xs font-bold uppercase tracking-wider'
+    'flex flex-shrink-0 w-14 min-w-14 items-center justify-center py-4 px-3 font-jingle-wish text-white text-xs font-normal uppercase tracking-wider'
   return (
     <div className="mb-6 flex rounded-lg overflow-hidden border border-[#c4c4c4] dark:border-gray-600 bg-white dark:bg-[#3C3C3C]">
       <div

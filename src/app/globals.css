@@ -21,4 +21,20 @@ body {
   .font-nunito {
     font-family: var(--font-nunito), system-ui, sans-serif;
   }
+
+  .font-jingle-wish {
+    font-family: var(--font-jingle-wish), sans-serif;
+  }
+
+  .font-stardust {
+    font-family: var(--font-stardust), sans-serif;
+  }
+
+  .font-snow {
+    font-family: var(--font-snow), sans-serif;
+  }
+
+  .font-snowinter {
+    font-family: var(--font-snowinter), sans-serif;
+  }
 }
