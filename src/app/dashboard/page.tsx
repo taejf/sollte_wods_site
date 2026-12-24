@@ -42,6 +42,7 @@ import christmasBg3 from '@/assets/christmas-background/3.jpg'
 import christmasBg4 from '@/assets/christmas-background/4.jpg'
 import christmasBg5 from '@/assets/christmas-background/5.jpg'
 import christmasBg6 from '@/assets/christmas-background/6.jpg'
+import christmasEveTree from '@/assets/christmas-eve-tree.webp'
 
 const CHRISTMAS_BACKGROUNDS = [
   christmasBg1,
@@ -59,6 +60,48 @@ const OTHER_CHRISTMAS_TITLE_FONTS = [
 ] as const
 
 const TitleFontClassContext = createContext<string>('font-jingle-wish')
+
+/** Vista especial 24/12/2026: título y subtítulo propios en el METCON. */
+const CHRISTMAS_EVE_METCON_HEADING = {
+  title: '12 Days to Christmas SFW 🤍',
+  subtitle: 'For time - Time cap 40 min',
+  weights: [
+    { values: '135/115/95/75', color: '#FF3347' },
+    { values: '105/85/75/65', color: '#22E568' },
+  ],
+}
+
+type SectionHeading = typeof CHRISTMAS_EVE_METCON_HEADING
+
+const ChristmasEveContext = createContext(false)
+
+/** Usa el día local, igual que `filterWodsByDate`. */
+function isChristmasEveWodDate(wodDate: WodDoc['wodDate']): boolean {
+  if (!wodDate) return false
+  const d = new Date(wodDate)
+  return d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 24
+}
+
+/** Líneas del WOD que ese día no van en la lista: ya salen en la cabecera, o son "Partner wod". */
+function isChristmasEveHiddenLine(line: string): boolean {
+  if (PARTNER_WOD_REGEX.test(line)) return true
+  if (/^\W*12\s+days\s+(to|of)\s+christmas\b/i.test(line)) return true
+  if (/for\s*time|time\s*cap/i.test(line)) {
+    return !/[a-z0-9]/i.test(line.replace(/for\s*time|time\s*cap|\b40\b|\bmin(utos|utes|s)?\b/gi, ''))
+  }
+  if (/[a-z]/i.test(line)) return false
+  const digits = line.replace(/\D/g, '')
+  return ['1351159575105857565', '1351159575', '105857565'].includes(digits)
+}
+
+/**
+ * Ejercicios sin las secuencias numéricas (1, 2-1, 3-2-1…), que ese día se muestran como árbol.
+ * Devuelve null si la lista no trae secuencias.
+ */
+function getExercisesBesideTree(items: string[]): string[] | null {
+  const exercises = items.filter((item) => /\p{L}/u.test(item) || !/\d/.test(item))
+  return exercises.length > 0 && exercises.length < items.length ? exercises : null
+}
 
 /** Superficie e icono compartidos: flechas carrusel TV y modo control (mismo aspecto). */
 const carouselArrowButtonSurfaceClassName =
@@ -142,7 +185,7 @@ function useDashboardTheme(): DashboardTheme {
   return useContext(DashboardThemeContext)
 }
 
-type NeonOutlineHeaderSize = 'section' | 'column'
+type NeonOutlineHeaderSize = 'section' | 'long' | 'column'
 
 const CHRISTMAS_TITLE_COLORS = ['#FF3347', '#22E568', '#FFD700'] as const
 
@@ -165,11 +208,15 @@ function NeonOutlineHeader({
   const sizeClasses = isJingleWish
     ? size === 'section'
       ? 'text-2xl sm:text-4xl md:text-5xl lg:text-7xl'
-      : 'text-lg sm:text-2xl md:text-4xl lg:text-5xl'
+      : size === 'long'
+        ? 'text-lg sm:text-2xl md:text-4xl md:pb-3 lg:pt-6 lg:pb-4 lg:text-5xl'
+        : 'text-lg sm:text-2xl md:text-4xl lg:text-5xl'
     : size === 'section'
       ? 'text-3xl sm:text-5xl md:text-6xl lg:text-8xl'
-      : 'text-xl sm:text-3xl md:text-5xl lg:text-6xl'
-  const strokeWidth = size === 'section' ? '1.5px' : '1px'
+      : size === 'long'
+        ? 'text-xl sm:text-3xl md:text-5xl lg:text-7xl'
+        : 'text-xl sm:text-3xl md:text-5xl lg:text-6xl'
+  const strokeWidth = size !== 'column' ? '1.5px' : '1px'
 
   const resolvedSolidColor = color ?? (!isJingleWish ? '#FFFFFF' : undefined)
 
@@ -182,7 +229,31 @@ function NeonOutlineHeader({
           textShadow: buildNeonGlowShadow(resolvedSolidColor),
         }}
       >
-        {label}
+        {label.split(/(\p{Extended_Pictographic}\uFE0F?)/u).map((part, idx) =>
+          // El texto es transparente (solo contorno): los emojis necesitan color propio.
+          idx % 2 === 1 ? (
+            <span
+              key={`${part}-${idx}`}
+              className="font-sans text-white"
+              style={{ WebkitTextStroke: '0' }}
+            >
+              {part}
+            </span>
+          ) : size === 'long' && titleFontClass === 'font-snow' ? (
+            // La fuente Snow es una demo sin números: se dibujan con Bebas.
+            part.split(/(\d+)/).map((text, textIdx) =>
+              textIdx % 2 === 1 ? (
+                <span key={`${text}-${textIdx}`} className="font-bebas">
+                  {text}
+                </span>
+              ) : (
+                text
+              )
+            )
+          ) : (
+            part
+          )
+        )}
       </h2>
     )
   }
@@ -195,6 +266,13 @@ function NeonOutlineHeader({
       {Array.from(label).map((char, idx) => {
         if (char === ' ') {
           return <span key={`space-${idx}`}> </span>
+        }
+        if (/\p{Extended_Pictographic}/u.test(char) && !/\d/.test(char)) {
+          return (
+            <span key={`${char}-${idx}`} className="font-sans text-white">
+              {char}
+            </span>
+          )
         }
         const charColor = CHRISTMAS_TITLE_COLORS[colorIndex % CHRISTMAS_TITLE_COLORS.length]
         colorIndex += 1
@@ -211,6 +289,27 @@ function NeonOutlineHeader({
         )
       })}
     </h2>
+  )
+}
+
+/** Subtítulo del METCON especial: misma fuente que los números, entre el título y los ejercicios. */
+function SectionHeadingSubtitle({ heading }: { heading: SectionHeading }) {
+  return (
+    <div className="mt-1 text-center font-bebas font-normal leading-tight tracking-wide text-white text-lg sm:mt-2 sm:text-2xl md:text-3xl lg:text-5xl">
+      <p className="m-0">{heading.subtitle}</p>
+      <p className="m-0 flex flex-wrap justify-center gap-x-6">
+        {heading.weights.map(({ values, color }) => (
+          <span key={values}>
+            {values.split('/').map((weight, i) => (
+              <Fragment key={weight}>
+                {i > 0 && '/'}
+                <span style={{ color }}>{weight}</span>
+              </Fragment>
+            ))}
+          </span>
+        ))}
+      </p>
+    </div>
   )
 }
 
@@ -728,6 +827,7 @@ function ExerciseMultiColumnGrid({
   compactFirstItemTopSpacing?: boolean
 }) {
   const theme = useDashboardTheme()
+  const isChristmasEve = useContext(ChristmasEveContext)
   const gapRow = 'mt-2 sm:mt-3 md:mt-4'
 
   if (layout === 'single') {
@@ -750,6 +850,34 @@ function ExerciseMultiColumnGrid({
           )
         })}
       </ul>
+    )
+  }
+
+  const exercisesBesideTree =
+    isChristmasEve && layout === 'twoCol' ? getExercisesBesideTree(items) : null
+  if (exercisesBesideTree) {
+    return (
+      <div className={`flex flex-col gap-x-6 gap-y-4 md:flex-row md:items-stretch lg:gap-x-10 ${gapRow}`}>
+        <div className="min-w-0 flex-1">
+          <ExerciseColumnItems
+            items={exercisesBesideTree}
+            lineHeight={lineHeight}
+            extraLiClass={extraLiClass}
+            compactFirstItemTopSpacing={compactFirstItemTopSpacing}
+          />
+        </div>
+        {/* La imagen es absoluta: la altura de la fila la definen solo los ejercicios. */}
+        <div className={`relative min-h-[24rem] min-w-0 flex-1 md:min-h-0 ${COL_BORDER_MD}`}>
+          <Image
+            src={christmasEveTree}
+            alt="Árbol de Navidad con las series: 1, 2-1, 3-2-1… hasta 12-11-10-9-8-7-6-5-4-3-2-1"
+            fill
+            sizes="50vw"
+            className="select-none object-contain"
+            unoptimized
+          />
+        </div>
+      </div>
     )
   }
 
@@ -1684,8 +1812,14 @@ function TripleCrossfitSectionSlide({
 
 type WodSection =
   | { type: 'header'; title: string; description: string }
-  | { type: 'section'; label: string; lines: string[] }
-  | { type: 'dual-section'; label: string; crossfitLines: string[]; functionalLines: string[] }
+  | { type: 'section'; label: string; lines: string[]; heading?: SectionHeading }
+  | {
+      type: 'dual-section'
+      label: string
+      crossfitLines: string[]
+      functionalLines: string[]
+      heading?: SectionHeading
+    }
   | { type: 'triple-crossfit'; label: string; columns: TripleCrossfitColumn[] }
 
 type CarouselSlideSection = Extract<
@@ -1850,31 +1984,41 @@ function getSections(wod: WodDoc | undefined): WodSection[] {
 
     metconSources.forEach(({ desc, funcDesc }, index) => {
       const label = resolveMetconPhaseLabel([desc, funcDesc], index, metconCount)
+      const heading =
+        index === 0 && isChristmasEveWodDate(wod.wodDate) ? CHRISTMAS_EVE_METCON_HEADING : undefined
+      const toLines = (text: string) =>
+        text
+          .split('\n')
+          .filter((l) => l.trim())
+          .filter((l) => !heading || !isChristmasEveHiddenLine(l))
       const hasBothMetcon = Boolean(desc.trim() && funcDesc.trim())
 
       if (hasBothMetcon) {
         sections.push({
           type: 'dual-section',
           label,
-          crossfitLines: desc.split('\n').filter((l) => l.trim()),
-          functionalLines: funcDesc.split('\n').filter((l) => l.trim()),
+          crossfitLines: toLines(desc),
+          functionalLines: toLines(funcDesc),
+          heading,
         })
       } else if (desc.trim()) {
-        const lines = desc.split('\n').filter((l) => l.trim())
+        const lines = toLines(desc)
         if (lines.length > 0) {
           sections.push({
             type: 'section',
             label,
             lines,
+            heading,
           })
         }
       } else if (funcDesc.trim()) {
-        const lines = funcDesc.split('\n').filter((l) => l.trim())
+        const lines = toLines(funcDesc)
         if (lines.length > 0) {
           sections.push({
             type: 'section',
             label,
             lines,
+            heading,
           })
         }
       }
@@ -2560,6 +2704,8 @@ export default function DashboardPage() {
 
   const activeSlide = len > 0 ? slidesToRender[controlStripLogicalIndex] : undefined
   const activePhaseLabel = activeSlide?.label ?? null
+  const activeHeading =
+    activeSlide && activeSlide.type !== 'triple-crossfit' ? activeSlide.heading : undefined
   const canToggleFunctionalMetcon = slideCanToggleFunctional(activeSlide)
 
   const settleControlStripIndex = useCallback(() => {
@@ -2626,6 +2772,7 @@ export default function DashboardPage() {
   return (
     <DashboardThemeContext.Provider value={dashboardTheme}>
       <TitleFontClassContext.Provider value={titleFontClass}>
+      <ChristmasEveContext.Provider value={isChristmasEveWodDate(currentWod?.wodDate)}>
       <div
         className="dark relative min-h-screen flex flex-col"
         style={{ background: dashboardTheme.pageBackground }}
@@ -3570,8 +3717,13 @@ export default function DashboardPage() {
                     </div>
                   )}
                   {!noWodForSelectedDate && activePhaseLabel && (
-                    <header className="relative z-20 flex w-full shrink-0 items-center justify-center px-3 pt-1 pb-0.5 sm:px-4 sm:pt-2 sm:pb-1 md:px-6 md:pt-3 md:pb-1.5">
-                      <NeonOutlineHeader label={activePhaseLabel} />
+                    <header className="relative z-20 flex w-full shrink-0 flex-col items-center justify-center px-3 pt-1 pb-0.5 sm:px-4 sm:pt-2 sm:pb-1 md:px-6 md:pt-3 md:pb-1.5">
+                      <NeonOutlineHeader
+                        label={activeHeading?.title ?? activePhaseLabel}
+                        size={activeHeading ? 'long' : 'section'}
+                        uppercase={!activeHeading}
+                      />
+                      {activeHeading && <SectionHeadingSubtitle heading={activeHeading} />}
                     </header>
                   )}
                   {!noWodForSelectedDate && (
@@ -3708,6 +3860,8 @@ export default function DashboardPage() {
                                   className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                   style={{
                                     width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
+                                    // Compensa la escala para usar todo el alto y no cortar filas ni el árbol.
+                                    maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                     transform: `scale(${tvLayout.cardScale})`,
                                     transformOrigin: 'center center',
                                     scrollbarWidth: 'none',
@@ -3891,6 +4045,8 @@ export default function DashboardPage() {
                                     className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                     style={{
                                       width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
+                                      // Compensa la escala para usar todo el alto y no cortar filas ni el árbol.
+                                      maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                       transform: `scale(${tvLayout.cardScale})`,
                                       transformOrigin: 'center center',
                                       scrollbarWidth: 'none',
@@ -4026,6 +4182,7 @@ export default function DashboardPage() {
         </aside>
       ) : null}
       </div>
+      </ChristmasEveContext.Provider>
       </TitleFontClassContext.Provider>
     </DashboardThemeContext.Provider>
   )
