@@ -42,6 +42,7 @@ import christmasBg3 from '@/assets/christmas-background/3.jpg'
 import christmasBg4 from '@/assets/christmas-background/4.jpg'
 import christmasBg5 from '@/assets/christmas-background/5.jpg'
 import christmasBg6 from '@/assets/christmas-background/6.jpg'
+import christmasEveTree from '@/assets/christmas-eve-tree.webp'
 
 const CHRISTMAS_BACKGROUNDS = [
   christmasBg1,
@@ -93,12 +94,13 @@ function isChristmasEveHiddenLine(line: string): boolean {
   return ['1351159575105857565', '1351159575', '105857565'].includes(digits)
 }
 
-/** Ejercicios a la izquierda y secuencias numéricas (1, 21, 321…) a la derecha. */
-function splitExercisesAndNumbers(items: string[]): string[][] | null {
-  const isNumbers = (item: string) => /\d/.test(item) && !/\p{L}/u.test(item)
-  const numbers = items.filter(isNumbers)
-  const exercises = items.filter((item) => !isNumbers(item))
-  return numbers.length > 0 && exercises.length > 0 ? [exercises, numbers] : null
+/**
+ * Ejercicios sin las secuencias numéricas (1, 2-1, 3-2-1…), que ese día se muestran como árbol.
+ * Devuelve null si la lista no trae secuencias.
+ */
+function getExercisesBesideTree(items: string[]): string[] | null {
+  const exercises = items.filter((item) => /\p{L}/u.test(item) || !/\d/.test(item))
+  return exercises.length > 0 && exercises.length < items.length ? exercises : null
 }
 
 /** Superficie e icono compartidos: flechas carrusel TV y modo control (mismo aspecto). */
@@ -851,8 +853,35 @@ function ExerciseMultiColumnGrid({
     )
   }
 
-  const col2 =
-    (isChristmasEve ? splitExercisesAndNumbers(items) : null) ?? splitIntoColumns(items, 2)
+  const exercisesBesideTree =
+    isChristmasEve && layout === 'twoCol' ? getExercisesBesideTree(items) : null
+  if (exercisesBesideTree) {
+    return (
+      <div className={`flex flex-col gap-x-6 gap-y-4 md:flex-row md:items-stretch lg:gap-x-10 ${gapRow}`}>
+        <div className="min-w-0 flex-1">
+          <ExerciseColumnItems
+            items={exercisesBesideTree}
+            lineHeight={lineHeight}
+            extraLiClass={extraLiClass}
+            compactFirstItemTopSpacing={compactFirstItemTopSpacing}
+          />
+        </div>
+        {/* La imagen es absoluta: la altura de la fila la definen solo los ejercicios. */}
+        <div className={`relative min-h-[24rem] min-w-0 flex-1 md:min-h-0 ${COL_BORDER_MD}`}>
+          <Image
+            src={christmasEveTree}
+            alt="Árbol de Navidad con las series: 1, 2-1, 3-2-1… hasta 12-11-10-9-8-7-6-5-4-3-2-1"
+            fill
+            sizes="50vw"
+            className="select-none object-contain"
+            unoptimized
+          />
+        </div>
+      </div>
+    )
+  }
+
+  const col2 = splitIntoColumns(items, 2)
 
   if (layout === 'twoCol') {
     const mobileKeyCount = new Map<string, number>()
@@ -3831,6 +3860,8 @@ export default function DashboardPage() {
                                   className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                   style={{
                                     width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
+                                    // Compensa la escala para usar todo el alto y no cortar filas ni el árbol.
+                                    maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                     transform: `scale(${tvLayout.cardScale})`,
                                     transformOrigin: 'center center',
                                     scrollbarWidth: 'none',
@@ -4014,6 +4045,8 @@ export default function DashboardPage() {
                                     className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                     style={{
                                       width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
+                                      // Compensa la escala para usar todo el alto y no cortar filas ni el árbol.
+                                      maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                       transform: `scale(${tvLayout.cardScale})`,
                                       transformOrigin: 'center center',
                                       scrollbarWidth: 'none',
