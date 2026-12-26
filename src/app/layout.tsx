@@ -32,44 +32,39 @@ const bebasNeue = localFont({
   display: 'swap',
 })
 
-const jingleWish = localFont({
-  src: [
-    {
-      path: '../assets/fonts/jingle_wish/Jingle Wish Demo.ttf',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../assets/fonts/jingle_wish/Jingle Wish Italic Demo.ttf',
-      weight: '400',
-      style: 'italic',
-    },
-  ],
-  variable: '--font-jingle-wish',
+/** Demo sin números ni signos: se limita a letras para que el resto use la fuente de respaldo. */
+const blueMirage = localFont({
+  src: '../assets/fonts-new-year/blue-mirage-demo/Blue Mirage DEMO.ttf',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-blue-mirage',
+  display: 'swap',
+  adjustFontFallback: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+20, U+41-5A, U+61-7A' }],
+})
+
+const lovelyChristmas = localFont({
+  src: '../assets/fonts-new-year/lovely-christmas/Lovely Christmas.ttf',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-lovely-christmas',
+  display: 'swap',
+  adjustFontFallback: false,
+})
+
+const sunriseSunday = localFont({
+  src: '../assets/fonts-new-year/sunrise-sunday-personal-use/SunriseSunday.ttf',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-sunrise-sunday',
   display: 'swap',
 })
 
-const stardust = localFont({
-  src: '../assets/fonts/stardust/Stardust Christmas.ttf',
+const holinaJourney = localFont({
+  src: '../assets/fonts-new-year/holina-journey/Holina Journey.otf',
   weight: '400',
   style: 'normal',
-  variable: '--font-stardust',
-  display: 'swap',
-})
-
-const snow = localFont({
-  src: '../assets/fonts/snow/Christmas-Snow.ttf',
-  weight: '400',
-  style: 'normal',
-  variable: '--font-snow',
-  display: 'swap',
-})
-
-const snowinter = localFont({
-  src: '../assets/fonts/snowinter/Snowinter-Free-For-Personal-Use.ttf',
-  weight: '400',
-  style: 'normal',
-  variable: '--font-snowinter',
+  variable: '--font-holina-journey',
   display: 'swap',
 })
 
@@ -87,7 +82,7 @@ export default function RootLayout({
     <html
       lang="es"
       suppressHydrationWarning
-      className={`${nunito.variable} ${bebasNeue.variable} ${jingleWish.variable} ${stardust.variable} ${snow.variable} ${snowinter.variable}`}
+      className={`${nunito.variable} ${bebasNeue.variable} ${blueMirage.variable} ${lovelyChristmas.variable} ${sunriseSunday.variable} ${holinaJourney.variable}`}
     >
       <head>
         <Script id="theme-boot" strategy="beforeInteractive">

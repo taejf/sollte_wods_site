@@ -36,71 +36,35 @@ import {
   subscribeSessionPresence,
 } from '@/lib/control-session-presence'
 import type { WodDoc, WodsApiResponse } from '@/lib/wod'
-import christmasBg1 from '@/assets/christmas-background/1.jpg'
-import christmasBg2 from '@/assets/christmas-background/2.jpg'
-import christmasBg3 from '@/assets/christmas-background/3.jpg'
-import christmasBg4 from '@/assets/christmas-background/4.jpg'
-import christmasBg5 from '@/assets/christmas-background/5.jpg'
-import christmasBg6 from '@/assets/christmas-background/6.jpg'
-import christmasEveTree from '@/assets/christmas-eve-tree.webp'
+import newYearBg1 from '@/assets/new-year/1.jpg'
+import newYearBg2 from '@/assets/new-year/2.jpg'
+import newYearBg3 from '@/assets/new-year/3.jpg'
+import newYearBg4 from '@/assets/new-year/4.jpg'
+import newYearBg5 from '@/assets/new-year/5.jpg'
+import newYearBg6 from '@/assets/new-year/6.jpg'
 
-const CHRISTMAS_BACKGROUNDS = [
-  christmasBg1,
-  christmasBg2,
-  christmasBg3,
-  christmasBg4,
-  christmasBg5,
-  christmasBg6,
+const NEW_YEAR_BACKGROUNDS = [
+  newYearBg1,
+  newYearBg2,
+  newYearBg3,
+  newYearBg4,
+  newYearBg5,
+  newYearBg6,
 ] as const
 
-const OTHER_CHRISTMAS_TITLE_FONTS = [
-  'font-stardust',
-  'font-snow',
-  'font-snowinter',
+const NEW_YEAR_TITLE_FONTS = [
+  'font-blue-mirage',
+  'font-lovely-christmas',
+  'font-sunrise-sunday',
+  'font-holina-journey',
 ] as const
 
-const TitleFontClassContext = createContext<string>('font-jingle-wish')
+type TitleFontClass = (typeof NEW_YEAR_TITLE_FONTS)[number]
 
-/** Vista especial 24/12/2026: título y subtítulo propios en el METCON. */
-const CHRISTMAS_EVE_METCON_HEADING = {
-  title: '12 Days to Christmas SFW 🤍',
-  subtitle: 'For time - Time cap 40 min',
-  weights: [
-    { values: '135/115/95/75', color: '#FF3347' },
-    { values: '105/85/75/65', color: '#22E568' },
-  ],
-}
+const TitleFontClassContext = createContext<TitleFontClass>(NEW_YEAR_TITLE_FONTS[0])
 
-type SectionHeading = typeof CHRISTMAS_EVE_METCON_HEADING
-
-const ChristmasEveContext = createContext(false)
-
-/** Usa el día local, igual que `filterWodsByDate`. */
-function isChristmasEveWodDate(wodDate: WodDoc['wodDate']): boolean {
-  if (!wodDate) return false
-  const d = new Date(wodDate)
-  return d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 24
-}
-
-/** Líneas del WOD que ese día no van en la lista: ya salen en la cabecera, o son "Partner wod". */
-function isChristmasEveHiddenLine(line: string): boolean {
-  if (PARTNER_WOD_REGEX.test(line)) return true
-  if (/^\W*12\s+days\s+(to|of)\s+christmas\b/i.test(line)) return true
-  if (/for\s*time|time\s*cap/i.test(line)) {
-    return !/[a-z0-9]/i.test(line.replace(/for\s*time|time\s*cap|\b40\b|\bmin(utos|utes|s)?\b/gi, ''))
-  }
-  if (/[a-z]/i.test(line)) return false
-  const digits = line.replace(/\D/g, '')
-  return ['1351159575105857565', '1351159575', '105857565'].includes(digits)
-}
-
-/**
- * Ejercicios sin las secuencias numéricas (1, 2-1, 3-2-1…), que ese día se muestran como árbol.
- * Devuelve null si la lista no trae secuencias.
- */
-function getExercisesBesideTree(items: string[]): string[] | null {
-  const exercises = items.filter((item) => /\p{L}/u.test(item) || !/\d/.test(item))
-  return exercises.length > 0 && exercises.length < items.length ? exercises : null
+function pickRandom<T>(options: readonly T[]): T {
+  return options[Math.floor(Math.random() * options.length)]
 }
 
 /** Superficie e icono compartidos: flechas carrusel TV y modo control (mismo aspecto). */
@@ -185,11 +149,9 @@ function useDashboardTheme(): DashboardTheme {
   return useContext(DashboardThemeContext)
 }
 
-type NeonOutlineHeaderSize = 'section' | 'long' | 'column'
+type NeonOutlineHeaderSize = 'section' | 'column'
 
-const CHRISTMAS_TITLE_COLORS = ['#FF3347', '#22E568', '#FFD700'] as const
-
-/** Mismo estilo neón outline que WARM UP / METCON, con colores navideños por defecto. */
+/** Título neón outline (WARM UP / METCON…), blanco por defecto. */
 function NeonOutlineHeader({
   label,
   color,
@@ -204,112 +166,31 @@ function NeonOutlineHeader({
   className?: string
 }) {
   const titleFontClass = useContext(TitleFontClassContext)
-  const isJingleWish = titleFontClass === 'font-jingle-wish'
-  const sizeClasses = isJingleWish
-    ? size === 'section'
-      ? 'text-2xl sm:text-4xl md:text-5xl lg:text-7xl'
-      : size === 'long'
-        ? 'text-lg sm:text-2xl md:text-4xl md:pb-3 lg:pt-6 lg:pb-4 lg:text-5xl'
-        : 'text-lg sm:text-2xl md:text-4xl lg:text-5xl'
-    : size === 'section'
+  // Holina Journey es ilegible toda en mayúsculas: solo se deja la inicial.
+  const isHolinaJourney = titleFontClass === 'font-holina-journey'
+  const text =
+    isHolinaJourney && uppercase
+      ? `${label.charAt(0).toUpperCase()}${label.slice(1).toLowerCase()}`
+      : label
+  const sizeClasses =
+    size === 'section'
       ? 'text-3xl sm:text-5xl md:text-6xl lg:text-8xl'
-      : size === 'long'
-        ? 'text-xl sm:text-3xl md:text-5xl lg:text-7xl'
-        : 'text-xl sm:text-3xl md:text-5xl lg:text-6xl'
-  const strokeWidth = size !== 'column' ? '1.5px' : '1px'
+      : 'text-xl sm:text-3xl md:text-5xl lg:text-6xl'
+  const strokeWidth = size === 'section' ? '1.5px' : '1px'
+  const solidColor = color ?? '#FFFFFF'
 
-  const resolvedSolidColor = color ?? (!isJingleWish ? '#FFFFFF' : undefined)
-
-  if (resolvedSolidColor) {
-    return (
-      <h2
-        className={`m-0 w-full shrink-0 px-0 pt-2 pb-1 sm:pt-3 md:pt-4 leading-tight text-center ${titleFontClass} font-normal tracking-wider text-transparent ${uppercase ? 'uppercase' : ''} ${sizeClasses} ${className}`}
-        style={{
-          WebkitTextStroke: `${strokeWidth} ${resolvedSolidColor}`,
-          textShadow: buildNeonGlowShadow(resolvedSolidColor),
-        }}
-      >
-        {label.split(/(\p{Extended_Pictographic}\uFE0F?)/u).map((part, idx) =>
-          // El texto es transparente (solo contorno): los emojis necesitan color propio.
-          idx % 2 === 1 ? (
-            <span
-              key={`${part}-${idx}`}
-              className="font-sans text-white"
-              style={{ WebkitTextStroke: '0' }}
-            >
-              {part}
-            </span>
-          ) : size === 'long' && titleFontClass === 'font-snow' ? (
-            // La fuente Snow es una demo sin números: se dibujan con Bebas.
-            part.split(/(\d+)/).map((text, textIdx) =>
-              textIdx % 2 === 1 ? (
-                <span key={`${text}-${textIdx}`} className="font-bebas">
-                  {text}
-                </span>
-              ) : (
-                text
-              )
-            )
-          ) : (
-            part
-          )
-        )}
-      </h2>
-    )
-  }
-
-  let colorIndex = 0
   return (
     <h2
-      className={`m-0 w-full shrink-0 px-0 pt-2 pb-1 sm:pt-3 md:pt-4 leading-tight text-center ${titleFontClass} font-normal tracking-wider text-transparent ${uppercase ? 'uppercase' : ''} ${sizeClasses} ${className}`}
+      className={`m-0 w-full shrink-0 px-0 pt-2 pb-1 sm:pt-3 md:pt-4 leading-tight text-center ${titleFontClass} font-normal tracking-wider text-transparent ${uppercase && !isHolinaJourney ? 'uppercase' : ''} ${sizeClasses} ${className}`}
+      style={{
+        WebkitTextStroke: `${strokeWidth} ${solidColor}`,
+        textShadow: buildNeonGlowShadow(solidColor),
+        // Sus trazos sobresalen mucho: sin más interlineado se cortan en el borde superior.
+        lineHeight: isHolinaJourney ? 1.75 : undefined,
+      }}
     >
-      {Array.from(label).map((char, idx) => {
-        if (char === ' ') {
-          return <span key={`space-${idx}`}> </span>
-        }
-        if (/\p{Extended_Pictographic}/u.test(char) && !/\d/.test(char)) {
-          return (
-            <span key={`${char}-${idx}`} className="font-sans text-white">
-              {char}
-            </span>
-          )
-        }
-        const charColor = CHRISTMAS_TITLE_COLORS[colorIndex % CHRISTMAS_TITLE_COLORS.length]
-        colorIndex += 1
-        return (
-          <span
-            key={`${char}-${idx}`}
-            style={{
-              WebkitTextStroke: `${strokeWidth} ${charColor}`,
-              textShadow: buildNeonGlowShadow(charColor),
-            }}
-          >
-            {char}
-          </span>
-        )
-      })}
+      {text}
     </h2>
-  )
-}
-
-/** Subtítulo del METCON especial: misma fuente que los números, entre el título y los ejercicios. */
-function SectionHeadingSubtitle({ heading }: { heading: SectionHeading }) {
-  return (
-    <div className="mt-1 text-center font-bebas font-normal leading-tight tracking-wide text-white text-lg sm:mt-2 sm:text-2xl md:text-3xl lg:text-5xl">
-      <p className="m-0">{heading.subtitle}</p>
-      <p className="m-0 flex flex-wrap justify-center gap-x-6">
-        {heading.weights.map(({ values, color }) => (
-          <span key={values}>
-            {values.split('/').map((weight, i) => (
-              <Fragment key={weight}>
-                {i > 0 && '/'}
-                <span style={{ color }}>{weight}</span>
-              </Fragment>
-            ))}
-          </span>
-        ))}
-      </p>
-    </div>
   )
 }
 
@@ -827,7 +708,6 @@ function ExerciseMultiColumnGrid({
   compactFirstItemTopSpacing?: boolean
 }) {
   const theme = useDashboardTheme()
-  const isChristmasEve = useContext(ChristmasEveContext)
   const gapRow = 'mt-2 sm:mt-3 md:mt-4'
 
   if (layout === 'single') {
@@ -850,34 +730,6 @@ function ExerciseMultiColumnGrid({
           )
         })}
       </ul>
-    )
-  }
-
-  const exercisesBesideTree =
-    isChristmasEve && layout === 'twoCol' ? getExercisesBesideTree(items) : null
-  if (exercisesBesideTree) {
-    return (
-      <div className={`flex flex-col gap-x-6 gap-y-4 md:flex-row md:items-stretch lg:gap-x-10 ${gapRow}`}>
-        <div className="min-w-0 flex-1">
-          <ExerciseColumnItems
-            items={exercisesBesideTree}
-            lineHeight={lineHeight}
-            extraLiClass={extraLiClass}
-            compactFirstItemTopSpacing={compactFirstItemTopSpacing}
-          />
-        </div>
-        {/* La imagen es absoluta: la altura de la fila la definen solo los ejercicios. */}
-        <div className={`relative min-h-[24rem] min-w-0 flex-1 md:min-h-0 ${COL_BORDER_MD}`}>
-          <Image
-            src={christmasEveTree}
-            alt="Árbol de Navidad con las series: 1, 2-1, 3-2-1… hasta 12-11-10-9-8-7-6-5-4-3-2-1"
-            fill
-            sizes="50vw"
-            className="select-none object-contain"
-            unoptimized
-          />
-        </div>
-      </div>
     )
   }
 
@@ -1812,14 +1664,8 @@ function TripleCrossfitSectionSlide({
 
 type WodSection =
   | { type: 'header'; title: string; description: string }
-  | { type: 'section'; label: string; lines: string[]; heading?: SectionHeading }
-  | {
-      type: 'dual-section'
-      label: string
-      crossfitLines: string[]
-      functionalLines: string[]
-      heading?: SectionHeading
-    }
+  | { type: 'section'; label: string; lines: string[] }
+  | { type: 'dual-section'; label: string; crossfitLines: string[]; functionalLines: string[] }
   | { type: 'triple-crossfit'; label: string; columns: TripleCrossfitColumn[] }
 
 type CarouselSlideSection = Extract<
@@ -1984,41 +1830,31 @@ function getSections(wod: WodDoc | undefined): WodSection[] {
 
     metconSources.forEach(({ desc, funcDesc }, index) => {
       const label = resolveMetconPhaseLabel([desc, funcDesc], index, metconCount)
-      const heading =
-        index === 0 && isChristmasEveWodDate(wod.wodDate) ? CHRISTMAS_EVE_METCON_HEADING : undefined
-      const toLines = (text: string) =>
-        text
-          .split('\n')
-          .filter((l) => l.trim())
-          .filter((l) => !heading || !isChristmasEveHiddenLine(l))
       const hasBothMetcon = Boolean(desc.trim() && funcDesc.trim())
 
       if (hasBothMetcon) {
         sections.push({
           type: 'dual-section',
           label,
-          crossfitLines: toLines(desc),
-          functionalLines: toLines(funcDesc),
-          heading,
+          crossfitLines: desc.split('\n').filter((l) => l.trim()),
+          functionalLines: funcDesc.split('\n').filter((l) => l.trim()),
         })
       } else if (desc.trim()) {
-        const lines = toLines(desc)
+        const lines = desc.split('\n').filter((l) => l.trim())
         if (lines.length > 0) {
           sections.push({
             type: 'section',
             label,
             lines,
-            heading,
           })
         }
       } else if (funcDesc.trim()) {
-        const lines = toLines(funcDesc)
+        const lines = funcDesc.split('\n').filter((l) => l.trim())
         if (lines.length > 0) {
           sections.push({
             type: 'section',
             label,
             lines,
-            heading,
           })
         }
       }
@@ -2109,21 +1945,11 @@ function filterWodsByDate(wods: WodDoc[], date: Date): WodDoc[] {
 
 export default function DashboardPage() {
   const router = useRouter()
-  const [christmasBackground, setChristmasBackground] = useState<
-    (typeof CHRISTMAS_BACKGROUNDS)[number] | null
-  >(null)
-  const [titleFontClass, setTitleFontClass] = useState<string>('font-jingle-wish')
+  const [background, setBackground] = useState<(typeof NEW_YEAR_BACKGROUNDS)[number] | null>(null)
+  const [titleFontClass, setTitleFontClass] = useState<TitleFontClass>(NEW_YEAR_TITLE_FONTS[0])
   useEffect(() => {
-    const randomBgIndex = Math.floor(Math.random() * CHRISTMAS_BACKGROUNDS.length)
-    const selectedBg = CHRISTMAS_BACKGROUNDS[randomBgIndex]
-    setChristmasBackground(selectedBg)
-    // El fondo 2 usa Jingle Wish. El 6, igual que el resto, nunca.
-    if (selectedBg === christmasBg2) {
-      setTitleFontClass('font-jingle-wish')
-    } else {
-      const randomFontIndex = Math.floor(Math.random() * OTHER_CHRISTMAS_TITLE_FONTS.length)
-      setTitleFontClass(OTHER_CHRISTMAS_TITLE_FONTS[randomFontIndex])
-    }
+    setBackground(pickRandom(NEW_YEAR_BACKGROUNDS))
+    setTitleFontClass(pickRandom(NEW_YEAR_TITLE_FONTS))
   }, [])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -2704,8 +2530,6 @@ export default function DashboardPage() {
 
   const activeSlide = len > 0 ? slidesToRender[controlStripLogicalIndex] : undefined
   const activePhaseLabel = activeSlide?.label ?? null
-  const activeHeading =
-    activeSlide && activeSlide.type !== 'triple-crossfit' ? activeSlide.heading : undefined
   const canToggleFunctionalMetcon = slideCanToggleFunctional(activeSlide)
 
   const settleControlStripIndex = useCallback(() => {
@@ -2772,18 +2596,17 @@ export default function DashboardPage() {
   return (
     <DashboardThemeContext.Provider value={dashboardTheme}>
       <TitleFontClassContext.Provider value={titleFontClass}>
-      <ChristmasEveContext.Provider value={isChristmasEveWodDate(currentWod?.wodDate)}>
       <div
         className="dark relative min-h-screen flex flex-col"
         style={{ background: dashboardTheme.pageBackground }}
       >
-      {christmasBackground && (
+      {background && (
         <div
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
           aria-hidden="true"
         >
           <Image
-            src={christmasBackground}
+            src={background}
             alt=""
             fill
             sizes="100vw"
@@ -3717,13 +3540,8 @@ export default function DashboardPage() {
                     </div>
                   )}
                   {!noWodForSelectedDate && activePhaseLabel && (
-                    <header className="relative z-20 flex w-full shrink-0 flex-col items-center justify-center px-3 pt-1 pb-0.5 sm:px-4 sm:pt-2 sm:pb-1 md:px-6 md:pt-3 md:pb-1.5">
-                      <NeonOutlineHeader
-                        label={activeHeading?.title ?? activePhaseLabel}
-                        size={activeHeading ? 'long' : 'section'}
-                        uppercase={!activeHeading}
-                      />
-                      {activeHeading && <SectionHeadingSubtitle heading={activeHeading} />}
+                    <header className="relative z-20 flex w-full shrink-0 items-center justify-center px-3 pt-1 pb-0.5 sm:px-4 sm:pt-2 sm:pb-1 md:px-6 md:pt-3 md:pb-1.5">
+                      <NeonOutlineHeader label={activePhaseLabel} />
                     </header>
                   )}
                   {!noWodForSelectedDate && (
@@ -3860,8 +3678,6 @@ export default function DashboardPage() {
                                   className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                   style={{
                                     width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
-                                    // Compensa la escala para usar todo el alto y no cortar filas ni el árbol.
-                                    maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                     transform: `scale(${tvLayout.cardScale})`,
                                     transformOrigin: 'center center',
                                     scrollbarWidth: 'none',
@@ -4045,8 +3861,6 @@ export default function DashboardPage() {
                                     className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                     style={{
                                       width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
-                                      // Compensa la escala para usar todo el alto y no cortar filas ni el árbol.
-                                      maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                       transform: `scale(${tvLayout.cardScale})`,
                                       transformOrigin: 'center center',
                                       scrollbarWidth: 'none',
@@ -4182,7 +3996,6 @@ export default function DashboardPage() {
         </aside>
       ) : null}
       </div>
-      </ChristmasEveContext.Provider>
       </TitleFontClassContext.Provider>
     </DashboardThemeContext.Provider>
   )
