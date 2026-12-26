@@ -22,19 +22,19 @@ body {
     font-family: var(--font-nunito), system-ui, sans-serif;
   }
 
-  .font-jingle-wish {
-    font-family: var(--font-jingle-wish), sans-serif;
+  .font-blue-mirage {
+    font-family: var(--font-blue-mirage), var(--font-lovely-christmas), sans-serif;
   }
 
-  .font-stardust {
-    font-family: var(--font-stardust), sans-serif;
+  .font-lovely-christmas {
+    font-family: var(--font-lovely-christmas), sans-serif;
   }
 
-  .font-snow {
-    font-family: var(--font-snow), sans-serif;
+  .font-sunrise-sunday {
+    font-family: var(--font-sunrise-sunday), sans-serif;
   }
 
-  .font-snowinter {
-    font-family: var(--font-snowinter), sans-serif;
+  .font-holina-journey {
+    font-family: var(--font-holina-journey), sans-serif;
   }
 }
