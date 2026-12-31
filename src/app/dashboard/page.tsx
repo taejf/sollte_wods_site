@@ -70,7 +70,7 @@ function pickRandom<T>(options: readonly T[]): T {
 
 /** Vista especial 31/12/2026: título, subtítulo y pesos propios en el METCON. */
 const NEW_YEARS_EVE_METCON_HEADING = {
-  title: 'Chao con Adiós 🤍 SFW',
+  title: 'Chao con Adiós 2026 🤍 SFW',
   subtitle: 'For time - Time cap 40 min',
   weights: ['165/145/125/105', '125/105/85/65'],
   weightColor: '#FFD700',
