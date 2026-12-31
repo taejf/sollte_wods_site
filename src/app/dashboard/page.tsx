@@ -42,6 +42,7 @@ import newYearBg3 from '@/assets/new-year/3.jpg'
 import newYearBg4 from '@/assets/new-year/4.jpg'
 import newYearBg5 from '@/assets/new-year/5.jpg'
 import newYearBg6 from '@/assets/new-year/6.jpg'
+import newYearsEveBg from '@/assets/new-year/crossfit.jpeg'
 
 const NEW_YEAR_BACKGROUNDS = [
   newYearBg1,
@@ -65,6 +66,58 @@ const TitleFontClassContext = createContext<TitleFontClass>(NEW_YEAR_TITLE_FONTS
 
 function pickRandom<T>(options: readonly T[]): T {
   return options[Math.floor(Math.random() * options.length)]
+}
+
+/** Vista especial 31/12/2026: título, subtítulo y pesos propios en el METCON. */
+const NEW_YEARS_EVE_METCON_HEADING = {
+  title: 'Chao con Adiós 🤍 SFW',
+  subtitle: 'For time - Time cap 40 min',
+  weights: ['165/145/125/105', '125/105/85/65'],
+  weightColor: '#FFD700',
+}
+
+type SectionHeading = typeof NEW_YEARS_EVE_METCON_HEADING
+
+/** Usa el día local, igual que `filterWodsByDate`. */
+function isNewYearsEveWodDate(wodDate: WodDoc['wodDate']): boolean {
+  if (!wodDate) return false
+  const d = new Date(wodDate)
+  return d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 31
+}
+
+/** Líneas del WOD que ese día no van en la lista: ya salen en la cabecera, o son "Partner wod". */
+function isNewYearsEveHiddenLine(line: string): boolean {
+  if (PARTNER_WOD_REGEX.test(line)) return true
+  if (/^\W*chao\s+con\s+adi[oó]s\b/i.test(line)) return true
+  if (/for\s*time|time\s*cap/i.test(line)) {
+    const rest = line.replace(/for\s*time|time\s*cap|\b40\b|\bmin(utos|utes|s)?\b/gi, '')
+    return !/[a-z0-9]/i.test(rest)
+  }
+  return false
+}
+
+/** Quita de una línea los pesos que ya salen en la cabecera; queda vacía si no traía nada más. */
+function stripNewYearsEveWeights(line: string): string {
+  const unit = '(?:\\s*(?:lbs?|libras|#)(?![a-z]))?'
+  const weights = NEW_YEARS_EVE_METCON_HEADING.weights
+    .map((values) => values.split('/').join('\\s*[/-]\\s*'))
+    .join('|')
+  const pattern = new RegExp(`(?<!\\d)(?:${weights})(?!\\d)${unit}`, 'gi')
+  const stripped = line.replace(pattern, ' ')
+  if (stripped === line) return line
+  const text = stripped
+    .replace(/\(\W*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s/,;:@|–-]+$/, '')
+    .trim()
+  return /[\p{L}\d]/u.test(text) ? text : ''
+}
+
+/** Parte el chipper en ida, punto de quiebre (squat clean) y vuelta. */
+function splitChipperAtSquatClean(items: string[]) {
+  const pivot = items.findIndex((item) => /\bsquat\s*cleans?\b/i.test(item))
+  if (pivot <= 0 || pivot >= items.length - 1) return null
+  return { out: items.slice(0, pivot), pivot: items[pivot], back: items.slice(pivot + 1) }
 }
 
 /** Superficie e icono compartidos: flechas carrusel TV y modo control (mismo aspecto). */
@@ -97,6 +150,10 @@ type DashboardTheme = {
   subtitleText: string
   noteText: string
   highlightToken: string
+  /** Color del "/" dentro de los números; por defecto, el mismo del número. */
+  slashToken?: string
+  /** Sombra para mantener legible el texto sobre fondos con zonas claras. */
+  textShadow?: string
   emphasisToken: string
   blockTitleText: string
   blockSecondaryText: string
@@ -143,13 +200,49 @@ const PINK_LOVE_DASHBOARD_THEME: DashboardTheme = {
     'inline-flex items-center rounded-full border border-[#FFB8D0]/60 bg-[#FFB8D0]/12 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#FFF0F5] shadow-[0_0_10px_rgba(255,184,208,0.4)] sm:text-sm md:text-base',
 }
 
+/** METCON del 31/12/2026: números azul rey con "/" plateado. */
+const NEW_YEARS_EVE_METCON_THEME: DashboardTheme = {
+  ...DEFAULT_DASHBOARD_THEME,
+  highlightToken: '#4169E1',
+  slashToken: '#E6E8EE',
+  textShadow: '0 0 4px #000, 0 0 10px #000, 0 0 18px #000',
+}
+
 const DashboardThemeContext = createContext(DEFAULT_DASHBOARD_THEME)
 
 function useDashboardTheme(): DashboardTheme {
   return useContext(DashboardThemeContext)
 }
 
-type NeonOutlineHeaderSize = 'section' | 'column'
+type NeonOutlineHeaderSize = 'section' | 'long' | 'column'
+
+/** Fuentes sin "ó": altura de la tilde dibujada sobre una "o" normal. */
+const DRAWN_ACCENT_TOP: Partial<Record<TitleFontClass, string>> = {
+  'font-blue-mirage': '-0.02em',
+  'font-lovely-christmas': '-0.2em',
+}
+
+function renderTitleText(text: string, fontClass: TitleFontClass): React.ReactNode {
+  const accentTop = DRAWN_ACCENT_TOP[fontClass]
+  if (!accentTop) return text
+  return text.split('ó').map((part, idx) => (
+    <Fragment key={`${part}-${idx}`}>
+      {idx > 0 && (
+        <span className="relative inline-block">
+          o
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 text-center font-sans tracking-normal"
+            style={{ top: accentTop }}
+          >
+            ´
+          </span>
+        </span>
+      )}
+      {part}
+    </Fragment>
+  ))
+}
 
 /** Título neón outline (WARM UP / METCON…), blanco por defecto. */
 function NeonOutlineHeader({
@@ -175,8 +268,10 @@ function NeonOutlineHeader({
   const sizeClasses =
     size === 'section'
       ? 'text-3xl sm:text-5xl md:text-6xl lg:text-8xl'
-      : 'text-xl sm:text-3xl md:text-5xl lg:text-6xl'
-  const strokeWidth = size === 'section' ? '1.5px' : '1px'
+      : size === 'long'
+        ? 'text-2xl sm:text-4xl md:text-5xl lg:text-7xl'
+        : 'text-xl sm:text-3xl md:text-5xl lg:text-6xl'
+  const strokeWidth = size !== 'column' ? '1.5px' : '1px'
   const solidColor = color ?? '#FFFFFF'
 
   return (
@@ -189,8 +284,42 @@ function NeonOutlineHeader({
         lineHeight: isHolinaJourney ? 1.75 : undefined,
       }}
     >
-      {text}
+      {text.split(/(\p{Extended_Pictographic}\uFE0F?)/u).map((part, idx) =>
+        // El texto es transparente (solo contorno): los emojis necesitan color propio.
+        idx % 2 === 1 ? (
+          <span
+            key={`${part}-${idx}`}
+            className="font-sans text-white"
+            style={{ WebkitTextStroke: '0' }}
+          >
+            {part}
+          </span>
+        ) : (
+          <Fragment key={`${part}-${idx}`}>{renderTitleText(part, titleFontClass)}</Fragment>
+        )
+      )}
     </h2>
+  )
+}
+
+/** Subtítulo y pesos del METCON especial, en la misma fuente que los números. */
+function SectionHeadingSubtitle({ heading }: { heading: SectionHeading }) {
+  return (
+    <div className="mt-1 text-center font-bebas font-normal leading-tight tracking-wide text-white text-lg sm:mt-2 sm:text-2xl md:text-3xl lg:text-5xl">
+      <p className="m-0">{heading.subtitle}</p>
+      <p className="m-0 flex flex-wrap justify-center gap-x-6">
+        {heading.weights.map((values) => (
+          <span key={values}>
+            {values.split('/').map((weight, i) => (
+              <Fragment key={weight}>
+                {i > 0 && '/'}
+                <span style={{ color: heading.weightColor }}>{weight}</span>
+              </Fragment>
+            ))}
+          </span>
+        ))}
+      </p>
+    </div>
   )
 }
 
@@ -602,7 +731,20 @@ function renderLineHighlightTokens(line: string, theme: DashboardTheme): React.R
         className="font-bebas font-normal tracking-wide"
         style={{ color: tokenColor }}
       >
-        {token}
+        {theme.slashToken
+          ? token.split(/(\/)/).map((part, idx) =>
+              part === '/' ? (
+                <span
+                  key={`slash-${idx}`}
+                  style={{ color: theme.slashToken, textShadow: `0 0 6px ${theme.slashToken}, 0 0 12px #000` }}
+                >
+                  /
+                </span>
+              ) : (
+                part
+              )
+            )
+          : token}
       </span>
     )
 
@@ -730,6 +872,40 @@ function ExerciseMultiColumnGrid({
           )
         })}
       </ul>
+    )
+  }
+
+  const chipper =
+    theme === NEW_YEARS_EVE_METCON_THEME && layout === 'twoCol'
+      ? splitChipperAtSquatClean(items)
+      : null
+  if (chipper) {
+    const renderSide = (sideItems: string[]) => (
+      <div className="min-w-0 flex-1 lg:text-[0.86em]">
+        <ExerciseColumnItems
+          items={sideItems}
+          lineHeight={lineHeight}
+          extraLiClass={extraLiClass}
+          compactFirstItemTopSpacing={compactFirstItemTopSpacing}
+        />
+      </div>
+    )
+    const [, reps, name] = chipper.pivot.match(/^([\d/\s]*)(.*)$/) ?? ['', '', chipper.pivot]
+    return (
+      <div
+        className={`flex flex-col gap-x-4 gap-y-2 md:flex-row md:items-stretch lg:gap-x-6 ${gapRow}`}
+        style={{ textShadow: theme.textShadow }}
+      >
+        {renderSide(chipper.out)}
+        <div
+          className={`flex shrink-0 flex-col justify-center text-center md:border-x md:border-[#3a424c] md:px-4 lg:px-6 ${theme.exerciseText}`}
+          style={{ lineHeight }}
+        >
+          {reps.trim() && <span>{renderStyledLineText(reps.trim(), theme)}</span>}
+          <span className="font-bold">{renderStyledLineText(name, theme)}</span>
+        </div>
+        {renderSide(chipper.back)}
+      </div>
     )
   }
 
@@ -1417,6 +1593,7 @@ function DualSectionSlide({
   return (
     <div
       className={`flex w-full max-w-none h-full min-h-0 flex-col gap-1 sm:gap-1.5 md:gap-2 ${className}`}
+      style={{ textShadow: theme.textShadow }}
     >
       {!hideSectionHeader && <DualColumnSectionHeader label={label} />}
       {partnerWodLine && (
@@ -1664,8 +1841,14 @@ function TripleCrossfitSectionSlide({
 
 type WodSection =
   | { type: 'header'; title: string; description: string }
-  | { type: 'section'; label: string; lines: string[] }
-  | { type: 'dual-section'; label: string; crossfitLines: string[]; functionalLines: string[] }
+  | { type: 'section'; label: string; lines: string[]; heading?: SectionHeading }
+  | {
+      type: 'dual-section'
+      label: string
+      crossfitLines: string[]
+      functionalLines: string[]
+      heading?: SectionHeading
+    }
   | { type: 'triple-crossfit'; label: string; columns: TripleCrossfitColumn[] }
 
 type CarouselSlideSection = Extract<
@@ -1830,31 +2013,42 @@ function getSections(wod: WodDoc | undefined): WodSection[] {
 
     metconSources.forEach(({ desc, funcDesc }, index) => {
       const label = resolveMetconPhaseLabel([desc, funcDesc], index, metconCount)
+      const heading =
+        index === 0 && isNewYearsEveWodDate(wod.wodDate) ? NEW_YEARS_EVE_METCON_HEADING : undefined
+      const toLines = (text: string) =>
+        text
+          .split('\n')
+          .map((l) => (heading ? stripNewYearsEveWeights(l) : l))
+          .filter((l) => l.trim())
+          .filter((l) => !heading || !isNewYearsEveHiddenLine(l))
       const hasBothMetcon = Boolean(desc.trim() && funcDesc.trim())
 
       if (hasBothMetcon) {
         sections.push({
           type: 'dual-section',
           label,
-          crossfitLines: desc.split('\n').filter((l) => l.trim()),
-          functionalLines: funcDesc.split('\n').filter((l) => l.trim()),
+          crossfitLines: toLines(desc),
+          functionalLines: toLines(funcDesc),
+          heading,
         })
       } else if (desc.trim()) {
-        const lines = desc.split('\n').filter((l) => l.trim())
+        const lines = toLines(desc)
         if (lines.length > 0) {
           sections.push({
             type: 'section',
             label,
             lines,
+            heading,
           })
         }
       } else if (funcDesc.trim()) {
-        const lines = funcDesc.split('\n').filter((l) => l.trim())
+        const lines = toLines(funcDesc)
         if (lines.length > 0) {
           sections.push({
             type: 'section',
             label,
             lines,
+            heading,
           })
         }
       }
@@ -2530,6 +2724,8 @@ export default function DashboardPage() {
 
   const activeSlide = len > 0 ? slidesToRender[controlStripLogicalIndex] : undefined
   const activePhaseLabel = activeSlide?.label ?? null
+  const activeHeading =
+    activeSlide && activeSlide.type !== 'triple-crossfit' ? activeSlide.heading : undefined
   const canToggleFunctionalMetcon = slideCanToggleFunctional(activeSlide)
 
   const settleControlStripIndex = useCallback(() => {
@@ -2593,20 +2789,26 @@ export default function DashboardPage() {
     ? PINK_LOVE_DASHBOARD_THEME
     : DEFAULT_DASHBOARD_THEME
 
+  // Mientras cargan los WODs se usa la fecha de hoy, para no mostrar antes un fondo al azar.
+  const isNewYearsEve = isNewYearsEveWodDate(currentWod?.wodDate ?? (loading ? Date.now() : null))
+  const activeBackground = isNewYearsEve ? newYearsEveBg : background
+
   return (
     <DashboardThemeContext.Provider value={dashboardTheme}>
-      <TitleFontClassContext.Provider value={titleFontClass}>
+      <TitleFontClassContext.Provider
+        value={isNewYearsEve ? 'font-blue-mirage' : titleFontClass}
+      >
       <div
         className="dark relative min-h-screen flex flex-col"
         style={{ background: dashboardTheme.pageBackground }}
       >
-      {background && (
+      {activeBackground && (
         <div
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
           aria-hidden="true"
         >
           <Image
-            src={background}
+            src={activeBackground}
             alt=""
             fill
             sizes="100vw"
@@ -3540,8 +3742,13 @@ export default function DashboardPage() {
                     </div>
                   )}
                   {!noWodForSelectedDate && activePhaseLabel && (
-                    <header className="relative z-20 flex w-full shrink-0 items-center justify-center px-3 pt-1 pb-0.5 sm:px-4 sm:pt-2 sm:pb-1 md:px-6 md:pt-3 md:pb-1.5">
-                      <NeonOutlineHeader label={activePhaseLabel} />
+                    <header className="relative z-20 flex w-full shrink-0 flex-col items-center justify-center px-3 pt-1 pb-0.5 sm:px-4 sm:pt-2 sm:pb-1 md:px-6 md:pt-3 md:pb-1.5">
+                      <NeonOutlineHeader
+                        label={activeHeading?.title ?? activePhaseLabel}
+                        size={activeHeading ? 'long' : 'section'}
+                        uppercase={!activeHeading}
+                      />
+                      {activeHeading && <SectionHeadingSubtitle heading={activeHeading} />}
                     </header>
                   )}
                   {!noWodForSelectedDate && (
@@ -3678,23 +3885,29 @@ export default function DashboardPage() {
                                   className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                   style={{
                                     width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
+                                    // Compensa la escala para usar todo el alto y no cortar filas.
+                                    maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                     transform: `scale(${tvLayout.cardScale})`,
                                     transformOrigin: 'center center',
                                     scrollbarWidth: 'none',
                                     msOverflowStyle: 'none',
                                   }}
                                 >
-                                  <DualSectionSlide
-                                    label={slideSection.label}
-                                    crossfitLines={slideSection.crossfitLines}
-                                    functionalLines={slideSection.functionalLines}
-                                    lineHeight={tvLayout.lineHeight}
-                                    fontSize={tvLayout.fontSize}
-                                    hideSectionHeader
-                                    collapsibleFunctional={isMetconPhaseLabel(slideSection.label)}
-                                    showFunctional={showFunctionalMetcon}
-                                    className="w-full shrink-0"
-                                  />
+                                  <DashboardThemeContext.Provider
+                                    value={slideSection.heading ? NEW_YEARS_EVE_METCON_THEME : dashboardTheme}
+                                  >
+                                    <DualSectionSlide
+                                      label={slideSection.label}
+                                      crossfitLines={slideSection.crossfitLines}
+                                      functionalLines={slideSection.functionalLines}
+                                      lineHeight={tvLayout.lineHeight}
+                                      fontSize={tvLayout.fontSize}
+                                      hideSectionHeader
+                                      collapsibleFunctional={isMetconPhaseLabel(slideSection.label)}
+                                      showFunctional={showFunctionalMetcon}
+                                      className="w-full shrink-0"
+                                    />
+                                  </DashboardThemeContext.Provider>
                                 </div>
                               </section>
                             )
@@ -3861,84 +4074,90 @@ export default function DashboardPage() {
                                     className="flex max-h-full min-h-0 w-full max-w-[98%] flex-1 flex-col items-center justify-center overflow-y-auto [&::-webkit-scrollbar]:hidden py-1 sm:py-2"
                                     style={{
                                       width: `${clamp(100 / tvLayout.cardScale, 70, 140)}%`,
+                                      // Compensa la escala para usar todo el alto y no cortar filas.
+                                      maxHeight: slideSection.heading ? `${100 / tvLayout.cardScale}%` : undefined,
                                       transform: `scale(${tvLayout.cardScale})`,
                                       transformOrigin: 'center center',
                                       scrollbarWidth: 'none',
                                       msOverflowStyle: 'none',
                                     }}
                                   >
-                                    {singleEnduranceCard ? (
-                                      <div
-                                        className="mx-auto flex w-full shrink-0 flex-col"
-                                        style={{ maxWidth: `${dualCardWidth}%` }}
-                                      >
-                                        <SectionSlide
-                                          label={singleEnduranceCard.label}
-                                          lines={singleEnduranceCard.lines}
-                                          lineHeight={tvLayout.lineHeight}
-                                          fontSize={tvLayout.fontSize}
-                                          hideVerticalLabel
-                                          className="w-full shrink-0"
-                                        />
-                                      </div>
-                                    ) : twoCards ? (
-                                      <div
-                                        className="ml-0 mr-auto flex w-full min-h-0 max-w-full shrink-0 flex-col gap-2 sm:gap-2.5"
-                                        style={{ maxWidth: `${dualCardWidth}%` }}
-                                      >
+                                    <DashboardThemeContext.Provider
+                                      value={slideSection.heading ? NEW_YEARS_EVE_METCON_THEME : dashboardTheme}
+                                    >
+                                      {singleEnduranceCard ? (
                                         <div
-                                          className="flex min-h-0 w-full flex-1 items-stretch"
-                                          style={{ gap: `${dynamicGapPx}px` }}
+                                          className="mx-auto flex w-full shrink-0 flex-col"
+                                          style={{ maxWidth: `${dualCardWidth}%` }}
                                         >
-                                          {twoCards.map((card) => (
-                                            <div
-                                              key={`${card.label}-${card.lines.join('|')}`}
-                                              className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch"
-                                            >
-                                              <SectionSlide
-                                                label={card.label}
-                                                lines={card.lines}
-                                                lineHeight={tvLayout.lineHeight}
-                                                fontSize={tvLayout.fontSize}
-                                                hideVerticalLabel
-                                                className="mx-0 h-full min-h-0 w-full min-w-0 max-w-none flex-1 self-stretch"
-                                              />
-                                            </div>
-                                          ))}
+                                          <SectionSlide
+                                            label={singleEnduranceCard.label}
+                                            lines={singleEnduranceCard.lines}
+                                            lineHeight={tvLayout.lineHeight}
+                                            fontSize={tvLayout.fontSize}
+                                            hideVerticalLabel
+                                            className="w-full shrink-0"
+                                          />
                                         </div>
-                                      </div>
-                                    ) : isFuerzaFortalecimientoSingle || isMetconRoundSingle ? (
-                                      <div
-                                        className="mx-auto flex w-full shrink-0 flex-col sm:max-w-4xl"
-                                        style={{ maxWidth: `${singleCardWidth}%` }}
-                                      >
+                                      ) : twoCards ? (
+                                        <div
+                                          className="ml-0 mr-auto flex w-full min-h-0 max-w-full shrink-0 flex-col gap-2 sm:gap-2.5"
+                                          style={{ maxWidth: `${dualCardWidth}%` }}
+                                        >
+                                          <div
+                                            className="flex min-h-0 w-full flex-1 items-stretch"
+                                            style={{ gap: `${dynamicGapPx}px` }}
+                                          >
+                                            {twoCards.map((card) => (
+                                              <div
+                                                key={`${card.label}-${card.lines.join('|')}`}
+                                                className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch"
+                                              >
+                                                <SectionSlide
+                                                  label={card.label}
+                                                  lines={card.lines}
+                                                  lineHeight={tvLayout.lineHeight}
+                                                  fontSize={tvLayout.fontSize}
+                                                  hideVerticalLabel
+                                                  className="mx-0 h-full min-h-0 w-full min-w-0 max-w-none flex-1 self-stretch"
+                                                />
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      ) : isFuerzaFortalecimientoSingle || isMetconRoundSingle ? (
+                                        <div
+                                          className="mx-auto flex w-full shrink-0 flex-col sm:max-w-4xl"
+                                          style={{ maxWidth: `${singleCardWidth}%` }}
+                                        >
+                                          <SectionSlide
+                                            label={slideSection.label}
+                                            lines={
+                                              slideSection.type === 'section' &&
+                                              isMetconRoundSingle &&
+                                              slideSection.lines[0]?.trim() === 'Crossfit'
+                                                ? slideSection.lines.slice(1)
+                                                : slideSection.type === 'section'
+                                                  ? slideSection.lines
+                                                  : []
+                                            }
+                                            lineHeight={tvLayout.lineHeight}
+                                            fontSize={tvLayout.fontSize}
+                                            hideVerticalLabel
+                                            className="w-full shrink-0"
+                                          />
+                                        </div>
+                                      ) : slideSection.type === 'section' ? (
                                         <SectionSlide
                                           label={slideSection.label}
-                                          lines={
-                                            slideSection.type === 'section' &&
-                                            isMetconRoundSingle &&
-                                            slideSection.lines[0]?.trim() === 'Crossfit'
-                                              ? slideSection.lines.slice(1)
-                                              : slideSection.type === 'section'
-                                                ? slideSection.lines
-                                                : []
-                                          }
+                                          lines={slideSection.lines}
                                           lineHeight={tvLayout.lineHeight}
                                           fontSize={tvLayout.fontSize}
                                           hideVerticalLabel
                                           className="w-full shrink-0"
                                         />
-                                      </div>
-                                    ) : slideSection.type === 'section' ? (
-                                      <SectionSlide
-                                        label={slideSection.label}
-                                        lines={slideSection.lines}
-                                        lineHeight={tvLayout.lineHeight}
-                                        fontSize={tvLayout.fontSize}
-                                        hideVerticalLabel
-                                        className="w-full shrink-0"
-                                      />
-                                    ) : null}
+                                      ) : null}
+                                    </DashboardThemeContext.Provider>
                                   </div>
                                 )
                               })()}
